@@ -22,3 +22,13 @@ jobs:
         with:
           name: ${{ matrix.os }}
           path: shots/
+
+  download:                                   # what a visitor does: only the .bat, from the release page
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - shell: cmd
+        run: |
+          curl -fsSL -o "%TEMP%\install-windows.bat" https://github.com/${{ github.repository }}/releases/latest/download/install-windows.bat || exit /b 1
+          call "%TEMP%\install-windows.bat" || exit /b 1
+          cd /d "%LOCALAPPDATA%\AsciiEye" && python\python.exe check.py
