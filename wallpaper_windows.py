@@ -74,7 +74,6 @@ FindWindow = declare(user32, "FindWindowW", HWND, LPCWSTR, LPCWSTR)
 FindWindowEx = declare(user32, "FindWindowExW", HWND, HWND, HWND, LPCWSTR, LPCWSTR)
 SendMessageTimeout = declare(user32, "SendMessageTimeoutW", c_ssize_t, HWND, UINT, WPARAM, LPARAM, UINT, UINT,
                              POINTER(c_size_t))
-SetParent = declare(user32, "SetParent", HWND, HWND, HWND)
 SetWindowPos = declare(user32, "SetWindowPos", BOOL, HWND, HWND, c_int, c_int, c_int, c_int, UINT)
 SetLayered = declare(user32, "SetLayeredWindowAttributes", BOOL, HWND, DWORD, BYTE, DWORD)
 MapWindowPoints = declare(user32, "MapWindowPoints", c_int, HWND, HWND, c_void_p, UINT)
@@ -188,15 +187,14 @@ class EyeWindow:
         self.cells = np.ndarray((eye.rows, eye.cols, eye.ch), f"V{eye.cw}", raw, self.top * stride + left,
                                 (eye.ch * stride, eye.cw, stride))
 
-        # a layered child still shows on 24H2, where Explorer composes the desktop itself
-        self.hwnd = CreateWindowEx(0x08080080, "AsciiEye", NAME, 0x80000000, self.x, self.y, self.w, self.h,
-                                   None, None, GetModuleHandle(None), None)
-        SetLayered(self.hwnd, 0, 255, 2)
-        user32.SetWindowLongW(HWND(self.hwnd), -16, 0x40000000)             # popup -> child
-        SetParent(self.hwnd, parent)
         at = POINT(self.x, self.y)
         MapWindowPoints(None, parent, byref(at), 1)
-        SetWindowPos(self.hwnd, below, at.x, at.y, self.w, self.h, 0x50)    # show, without activating
+        # layered, because on 24H2 Explorer composes the desktop itself and plain children stay invisible
+        self.hwnd = CreateWindowEx(0x08080000, "AsciiEye", NAME, 0x40000000, at.x, at.y, self.w, self.h,
+                                   parent, None, GetModuleHandle(None), None)
+        if not self.hwnd or not SetLayered(self.hwnd, 0, 255, 2):
+            raise ctypes.WinError(ctypes.get_last_error())
+        SetWindowPos(self.hwnd, below, 0, 0, 0, 0, 0x53)                    # show in place, without activating
 
     def covered(self, rects):
         x, y, r, b = self.x, self.y, self.x + self.w, self.y + self.h

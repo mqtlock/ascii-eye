@@ -54,6 +54,14 @@ print("monitors", W.monitors(), "| layers, top first:", order)
 assert "AsciiEye" in order, (APP / "ascii-eye.log").read_text()
 if below:
     assert order.index("SHELLDLL_DefView") < order.index("AsciiEye")
+eye = W.FindWindowEx(parent, None, "AsciiEye", None)
+r = W.RECT()
+W.GetWindowRect(eye, W.byref(r))
+print("visible", W.IsWindowVisible(eye), "parent visible", W.IsWindowVisible(parent), "at", (r.left, r.top, r.right, r.bottom),
+      "covered by", W.covering_rects())
+dialog = W.FindWindow(None, "System Properties")                # GitHub's machines show one over the desktop
+if dialog:
+    W.user32.PostMessageW(W.HWND(dialog), 0x10, 0, 0)
 time.sleep(3)
 
 _, _, w, h, _ = W.monitors()[0]
