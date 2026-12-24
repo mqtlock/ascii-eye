@@ -42,6 +42,8 @@ def children(parent):
 
 W.SetDpiAwareness(W.HANDLE(-4))
 powershell("(New-Object -ComObject Shell.Application).MinimizeAll()")
+# GitHub kills what the installer started when its step ends, so open it again from the Start menu
+os.startfile(Path(os.environ["APPDATA"], "Microsoft/Windows/Start Menu/Programs/ASCII Eye.lnk"))
 for _ in range(40):
     time.sleep(1)
     parent, below = W.desktop_layer()
@@ -49,12 +51,7 @@ for _ in range(40):
         break
 order = children(parent)
 print("monitors", W.monitors(), "| layers, top first:", order)
-if "AsciiEye" not in order:
-    print(powershell("Get-CimInstance Win32_Process -Filter \"Name like 'python%'\" | Format-List ProcessId,ParentProcessId,CommandLine,UserModeTime"))
-    print("log:", (APP / "ascii-eye.log").read_text())
-    print("tray window:", W.FindWindow("AsciiEye", None), "parent:", parent, "icons:", below)
-    print("in console:", subprocess.run([sys.executable, "-X", "faulthandler", "-c", "import faulthandler,sys;faulthandler.dump_traceback_later(15,exit=True);import runpy;runpy.run_path('wallpaper_windows.py',run_name='__main__')"], cwd=APP, capture_output=True, text=True))
-    sys.exit("the eye is not on the desktop")
+assert "AsciiEye" in order, (APP / "ascii-eye.log").read_text()
 if below:
     assert order.index("SHELLDLL_DefView") < order.index("AsciiEye")
 time.sleep(3)
