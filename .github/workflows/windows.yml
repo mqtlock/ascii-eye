@@ -1,0 +1,24 @@
+name: Windows
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]      # the desktop layouts before and after Windows 11 24H2
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: .\install-windows.bat
+        shell: cmd
+      - run: '& "$env:LOCALAPPDATA\AsciiEye\python\python.exe" .github\check_windows.py'
+      - run: Get-Content "$env:LOCALAPPDATA\AsciiEye\ascii-eye.log"
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.os }}
+          path: shots/
