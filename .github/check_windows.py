@@ -76,11 +76,18 @@ moved = (np.abs(looks["left"] - looks["right"]).max(2) > 40).mean()
 print(f"lit {lit.mean():.2f}, grey {grey.mean():.2f}, changed between left and right {moved:.2f}")
 assert lit.mean() > .05 and grey.mean() > .9 and moved > .05
 
+frames, covers = [], []
 a, t = cpu(), time.time()
 while time.time() - t < 8:
     s = time.time() - t
     ctypes.windll.user32.SetCursorPos(int(w * (.5 + .4 * np.sin(s * 2))), int(h * (.5 + .4 * np.cos(s * 2.6))))
     time.sleep(1 / 60)
+    if s > len(frames) + 1:
+        frames.append(np.asarray(ImageGrab.grab((w // 4, h // 4, 3 * w // 4, 3 * h // 4)).convert("L")).astype(int))
+        covers.append(W.covering_rects())
+steps = [(np.abs(x - y) > 40).mean() for x, y in zip(frames, frames[1:])]
+print("changed from second to second:", [f"{x:.2f}" for x in steps], "windows:", covers[-1])
+assert min(steps) > .02
 print(f"moving: {(cpu() - a) / (time.time() - t) * 100:.1f}% of one core")
 time.sleep(6)
 a, t = cpu(), time.time()
@@ -97,5 +104,5 @@ W.user32.PostMessageW(W.HWND(W.FindWindow("AsciiEye", None)), 0x10, 0, 0)      #
 time.sleep(3)
 shot("after_quit")
 assert "AsciiEye" not in children(W.desktop_layer()[0])
-assert not powershell("Get-Process pythonw -ErrorAction SilentlyContinue")
+assert powershell("@(Get-Process | Where-Object Name -eq pythonw).Count") == "0"
 print("ok")
