@@ -5,6 +5,7 @@ import plistlib
 import signal
 import sys
 import time
+import zlib
 from pathlib import Path
 
 import numpy as np
@@ -16,9 +17,10 @@ from AppKit import (NSApp, NSApplication, NSApplicationActivationPolicyAccessory
                     NSWindowCollectionBehaviorCanJoinAllSpaces, NSWindowCollectionBehaviorIgnoresCycle,
                     NSWindowCollectionBehaviorStationary, NSWindowDidChangeOcclusionStateNotification,
                     NSWindowOcclusionStateVisible, NSWindowStyleMaskBorderless, NSWorkspace,
+                    NSWorkspaceActiveSpaceDidChangeNotification,
                     NSWorkspaceScreensDidSleepNotification, NSWorkspaceScreensDidWakeNotification)
 from Foundation import (NSActivityUserInitiatedAllowingIdleSystemSleep, NSDate, NSDistributedNotificationCenter,
-                        NSNotificationCenter, NSObject, NSProcessInfo, NSRunLoop, NSRunLoopCommonModes, NSTimer)
+                        NSNotificationCenter, NSObject, NSProcessInfo, NSRunLoop, NSRunLoopCommonModes, NSTimer, NSURL)
 from IOSurface import (IOSurfaceCreate, IOSurfaceGetBaseAddress, IOSurfaceGetBytesPerRow, IOSurfaceLock,
                        IOSurfaceUnlock, kIOSurfaceBytesPerElement, kIOSurfaceHeight, kIOSurfacePixelFormat,
                        kIOSurfaceWidth)
@@ -31,9 +33,21 @@ LABEL = "local.ascii-eye"
 AGENT = Path.home() / "Library/LaunchAgents" / f"{LABEL}.plist"
 HERE = Path(__file__).resolve().parent
 LOCK = Path.home() / "Library/Caches" / f"{LABEL}.pid"
+PICTURES = Path.home() / "Library/Application Support" / LABEL
 
 
 IDLE_FPS = 15                       # cursor checks per second while nothing moves
+
+
+def closed_picture(eye):
+    """File with the closed eye. Named after its content, because macOS ignores a changed file with an old name."""
+    image = eye.image(lid=0)
+    path = PICTURES / f"closed-{zlib.crc32(image.tobytes()):08x}.png"
+    if not path.exists():
+        PICTURES.mkdir(parents=True, exist_ok=True)
+        image.save(path.with_suffix(".tmp"), "PNG")
+        path.with_suffix(".tmp").rename(path)
+    return NSURL.fileURLWithPath_(str(path))
 
 
 class Canvas:
@@ -113,7 +127,7 @@ class EyeWindow:
 
 class Controller(NSObject):
     def applicationDidFinishLaunching_(self, _):
-        self.windows, self.eyes, self.timer = [], {}, None
+        self.windows, self.eyes, self.closed, self.timer = [], {}, {}, None
         self.paused = self.asleep = self.locked = False
         self.last = self.busy = time.monotonic()
         self.mood = Mood(self.last)
@@ -129,6 +143,7 @@ class Controller(NSObject):
                 (local, NSWindowDidChangeOcclusionStateNotification, "wake:"),
                 (shared, NSWorkspaceScreensDidSleepNotification, "displaySlept:"),
                 (shared, NSWorkspaceScreensDidWakeNotification, "displayWoke:"),
+                (shared, NSWorkspaceActiveSpaceDidChangeNotification, "closeUnderneath:"),
                 (lock, "com.apple.screenIsLocked", "screenLocked:"),
                 (lock, "com.apple.screenIsUnlocked", "screenUnlocked:")):
             centre.addObserver_selector_name_object_(self, action, name, None)
@@ -159,7 +174,19 @@ class Controller(NSObject):
         keys = [(s.frame().size.width, s.frame().size.height, s.backingScaleFactor()) for s in screens]
         self.eyes = {k: self.eyes.get(k) or Eye(*k) for k in set(keys)}
         self.windows = [EyeWindow(s, self.eyes[k]) for s, k in zip(screens, keys)]
+        self.closed = {k: self.closed.get(k) or closed_picture(e) for k, e in self.eyes.items()}
+        self.closeUnderneath_(None)
         self.wake_(None)
+
+    def closeUnderneath_(self, _):
+        """The lock screen shows the system wallpaper, so that is a closed eye. macOS keeps one per space."""
+        desk = NSWorkspace.sharedWorkspace()
+        for s in NSScreen.screens():
+            url = self.closed.get((s.frame().size.width, s.frame().size.height, s.backingScaleFactor()))
+            if url and desk.desktopImageURLForScreen_(s) != url:
+                ok, error = desk.setDesktopImageURL_forScreen_options_error_(url, s, {}, None)
+                if not ok:
+                    print("could not set the lock screen picture:", error, flush=True)
 
     # -------- running only when someone can see it
 

@@ -20,6 +20,7 @@ One realistic eye, drawn entirely in text characters, following your cursor.
 - **Follows your cursor** anywhere on screen, over any app.
 - **Feels alive.** It blinks, glances around when you stop moving, and its pupil widens as you get close.
 - **Stays out of the way.** It sits behind your desktop icons, never takes a click, and stops drawing when covered.
+- **Sleeps when you lock (macOS).** The lock screen shows the same eye, closed.
 - **Uses only text.** Every mark is a printable character in one of eight shades of grey.
 
 ![The eye on a Mac desktop, behind the widgets and icons](screenshot.png)
@@ -86,7 +87,9 @@ when covered.
 Turn off Start at Login and choose Quit first.
 
 - **Windows:** delete the folder `%LOCALAPPDATA%\AsciiEye` and the "ASCII Eye" Start menu shortcut.
-- **macOS:** delete the project folder, `~/Library/Caches/local.ascii-eye.pid` and `~/Library/Logs/ascii-eye.log`.
+- **macOS:** choose another wallpaper in System Settings, since the closed eye is set as yours. Then delete the project
+  folder, `~/Library/Application Support/local.ascii-eye`, `~/Library/Caches/local.ascii-eye.pid` and
+  `~/Library/Logs/ascii-eye.log`.
 
 <details>
 <summary><b>It doesn't start at login on macOS</b></summary>
